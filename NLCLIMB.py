@@ -186,9 +186,29 @@ def control(filename, wt):
     if fps ==1:
         df_t = mixedfps(dfs, fps)
 
-    df_t = cleanup(df_t, fps, wt)  
-    
+    df_t = cleanup(df_t, fps, wt)
+
     return df_t, fps
+
+def control_genotype(filename, wt):
+    import os, re
+    import pandas as pd
+    files = [f for f, k in zip(os.listdir(filename), range(0,200)) if f.lower().endswith(".csv") and wt in f]
+    dfs = [pd.read_csv(os.path.join(filename, f)) for f in files]
+    fps = 5 if all(df.Seconds.diff().mean() < 0.8 for df in dfs) else 1
+    genotypes = []
+    for f, df in zip(files, dfs):
+        one = fivefps([df], fps) if fps == 5 else mixedfps([df], fps)
+        genotypes += [re.search(r"(w1118 x [^_]+)\.csv$", f).group(1)] * sum("X" in c for c in one.columns)
+    return pd.DataFrame({"fly": range(1, len(genotypes) + 1), "genotype": genotypes})
+
+def samplesizes(dfexpt, dfwt, control_genotypes, driver, responder, wt):
+    import re
+    import pandas as pd
+    flies = lambda df: [int(re.search(r"(?<=_)\d+", c).group()) for c in df.columns if " Y_" in c]
+    kept = control_genotypes.set_index("fly").loc[flies(dfwt), "genotype"]
+    names = [driver + " x " + responder, wt + " x " + driver, wt + " x " + responder]
+    return pd.DataFrame({"Genotype": names, "Sample Size": [len(flies(dfexpt))] + [(kept == g).sum() for g in names[1:]]})
 
 def frames(df):
    
