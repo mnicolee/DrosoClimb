@@ -15,8 +15,29 @@ def removenans(df):
 def onlycolsneeded(df):
     cols = [col for col in df if col.endswith('X') or col.endswith('Y')]
     df = df.loc[:,cols]
-    
+
     return df
+
+def falsechambers(df, fps):
+    #row positions: A = Dark, B = Full + Recovery
+    A = df.iloc[fps*3:fps*23]
+    B = df.iloc[fps*26:fps*66]
+
+    false = []
+    for o in [c[:-2] for c in df.columns if c.endswith('_X')]:
+        for d in [A, B]:
+            x = d[o + '_X']
+            y = d[o + '_Y']
+            valid = x.notna()
+            #X = 0 is not counted: a fly against the left wall gets cut off at exactly 0
+            integer = ((x % 1 == 0) & (x != 0)) | (y % 1 == 0)
+
+            #checking for integer tracking: over 80% in A or B
+            if valid.sum() >= 10 and integer[valid].sum() > 0.8*valid.sum():
+                false.append(o)
+                break
+
+    return df.drop(columns=[o + s for o in false for s in ['_X', '_Y']])
 
 def reassembly(results, results3, fps):
     import pandas as pd
@@ -37,6 +58,7 @@ def reassembly(results, results3, fps):
     results2 = pd.concat([df_dark, df_lightassim, df_light, df_recovery]).reset_index(drop = True)    
     results2 = removenans(results2)      
     results2 = onlycolsneeded(results2)
+    results2 = falsechambers(results2, fps)
     results3 = pd.concat([results3, results2], axis = 1).reset_index(drop = True)
 
     return results3
