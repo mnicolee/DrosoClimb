@@ -18,6 +18,24 @@ def onlycolsneeded(df):
     
     return df
 
+def falsechambers(df, fps):
+    #row positions: A = Dark
+    A = df.iloc[fps*3:fps*23]
+
+    false = []
+    for o in [c[:-2] for c in df.columns if c.endswith('_X')]:
+        x = A[o + '_X']
+        valid = x.notna()
+        integer = (x % 1 == 0) & (x != 0)
+
+        #the 35% rate is set for this sequence: rerun the video check if the
+        #sequence changes, as the cut-off may need to move with it
+        #checking for integer tracking in the dark phase (over 35%)
+        if valid.sum() >= 10 and integer[valid].sum() > 0.35*valid.sum():
+            false.append(o)
+
+    return df.drop(columns=[o + s for o in false for s in ['_X', '_Y']])
+
 def reassembly(results, results3, fps):
     import pandas as pd
     import numpy as np
@@ -37,6 +55,7 @@ def reassembly(results, results3, fps):
     results2 = pd.concat([df_dark, df_lightassim, df_light, df_recovery]).reset_index(drop = True)    
     results2 = removenans(results2)      
     results2 = onlycolsneeded(results2)
+    results2 = falsechambers(results2, fps)
     results3 = pd.concat([results3, results2], axis = 1).reset_index(drop = True)
 
     return results3
